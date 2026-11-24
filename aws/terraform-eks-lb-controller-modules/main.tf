@@ -39,6 +39,10 @@ resource "helm_release" "this" {
     { name = "serviceAccount.name", value = var.service_account_name },
   ]
 
+  # nodeSelector opcional (ex.: só nos nós fixos do node group "system"). Vazio
+  # = sem values extras, o mesmo release dos ambientes que não usam a opção.
+  values = length(var.node_selector) > 0 ? [yamlencode({ nodeSelector = var.node_selector })] : []
+
   # A associação do Pod Identity precisa existir antes do pod subir; senão o
   # controller inicia sem credencial e falha ao chamar a API do ELB.
   depends_on = [module.pod_identity]

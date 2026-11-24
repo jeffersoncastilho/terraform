@@ -20,6 +20,12 @@ variable "sqs_queue_arns" {
   default     = []
 }
 
+variable "cloudwatch_read" {
+  description = "true = o operator pode ler métricas do CloudWatch (scaler aws-cloudwatch); também cria a role"
+  type        = bool
+  default     = false
+}
+
 variable "node_selector" {
   description = "nodeSelector dos pods do KEDA (operator, metrics server e webhooks)"
   type        = map(string)

@@ -9,6 +9,6 @@ output "chart_version" {
 }
 
 output "operator_role_arn" {
-  description = "ARN da role do operator via Pod Identity (null se não houver fila)"
+  description = "ARN da role do operator via Pod Identity (null sem fila nem cloudwatch_read)"
   value       = length(module.pod_identity) > 0 ? module.pod_identity[0].role_arn : null
 }

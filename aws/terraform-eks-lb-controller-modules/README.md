@@ -28,6 +28,7 @@ module "lb_controller" {
 | `namespace` | `string` | não | Padrão `kube-system` |
 | `service_account_name` | `string` | não | Padrão `aws-load-balancer-controller` |
 | `replica_count` | `number` | não | Padrão `2` |
+| `node_selector` | `map(string)` | não | nodeSelector dos pods; padrão `{}` (qualquer nó) |
 | `tags` | `map(string)` | não | Tags |
 
 ## Outputs

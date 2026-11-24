@@ -36,6 +36,12 @@ variable "replica_count" {
   default     = 2
 }
 
+variable "node_selector" {
+  description = "nodeSelector dos pods do controller (vazio = qualquer nó)"
+  type        = map(string)
+  default     = {}
+}
+
 variable "tags" {
   description = "Tags da IAM role e da associação"
   type        = map(string)

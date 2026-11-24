@@ -1,0 +1,66 @@
+# TriggerAuthentication + ScaledObject da aplicação HTTP.
+# provider aws sem roleArn: o KEDA usa as credenciais do próprio operator
+# (Pod Identity keda/keda-operator → KedaOperator-<cluster>, só leitura do
+# CloudWatch). O mesmo caminho de código do scaler de SQS do eks-11.
+#
+# Por que metricType Value: RequestCountPerTarget já é uma média por alvo
+# (total do target group ÷ alvos saudáveis). Com o padrão AverageValue o HPA
+# dividiria de novo pelo número de pods. Com Value ele faz a conta do
+# target tracking da AWS: réplicas = ceil(réplicas_atuais × métrica ÷ alvo).
+#
+# Por que minReplicaCount 1: o ALB não segura a requisição enquanto um pod
+# nasce. Com zero réplicas o target group fica sem alvo, o cliente recebe 503
+# e essas requisições nem entram na métrica (o ALB só conta as que conseguiu
+# entregar a um alvo): o KEDA nunca veria tráfego para sair do zero. Escalar
+# HTTP a partir de zero exige um proxy que segure a requisição (KEDA HTTP Add-on).
+#
+# TARGET_GROUP é o final do ARN do target group (targetgroup/<nome>/<id>),
+# que só existe depois que o controller cria o ALB: lab/obter-target-group.sh.
+# Aplicar com: envsubst '$TARGET_GROUP $AWS_REGION' < k8s/keda.yaml | kubectl apply -f -
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: aws-pod-identity
+  namespace: web
+spec:
+  podIdentity:
+    provider: aws
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: web
+  namespace: web
+spec:
+  scaleTargetRef:
+    name: web
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  pollingInterval: 30 # o ALB publica 1 ponto por minuto; ler mais que isso não adianta
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          # padrão do HPA é 300 s; no lab, 2 min para ver a volta no gráfico
+          stabilizationWindowSeconds: 120
+          policies:
+            - type: Percent
+              value: 50
+              periodSeconds: 60
+  triggers:
+    - type: aws-cloudwatch
+      metricType: Value
+      authenticationRef:
+        name: aws-pod-identity
+      metadata:
+        namespace: AWS/ApplicationELB
+        metricName: RequestCountPerTarget
+        dimensionName: TargetGroup
+        dimensionValue: ${TARGET_GROUP}
+        metricStat: Sum             # única estatística válida; já é a média por alvo
+        metricStatPeriod: "60"      # 1 ponto por minuto, a resolução do ALB
+        metricCollectionTime: "180" # janela de 3 min para sempre vir algum ponto
+        metricEndTimeOffset: "60"   # pula o minuto corrente, ainda incompleto
+        targetMetricValue: "600"    # requisições por minuto por pod (10/s)
+        minMetricValue: "0"         # sem ponto (sem tráfego) = 0; obrigatório no 2.21
+        awsRegion: ${AWS_REGION}

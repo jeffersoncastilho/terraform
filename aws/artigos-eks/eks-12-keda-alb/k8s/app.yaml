@@ -1,0 +1,94 @@
+# Aplicação HTTP de exemplo atrás de um ALB criado pelo AWS Load Balancer
+# Controller. nginx só serve a página padrão: o que importa é o número de
+# requisições, não o trabalho que cada uma faz.
+# - target-type ip: cada pod é um alvo do target group, então a métrica
+#   RequestCountPerTarget do ALB é, na prática, "requisições por pod";
+# - requests de CPU + nodeSelector do NodePool: cada réplica nova ocupa espaço
+#   nos nós do Karpenter, e as que não cabem fazem ele criar nós;
+# - pod readiness gate (label do namespace) + preStop: o pod só recebe tráfego
+#   depois de saudável no target group e sai do ALB antes de morrer, para a
+#   redução de réplicas não virar erro 502 no cliente.
+# Aplicar com: kubectl apply -f k8s/app.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: web
+  labels:
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: web
+spec:
+  replicas: 1 # depois do ScaledObject, quem decide é o KEDA
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # só nos nós do Karpenter: o node group system fica para os controllers
+      nodeSelector:
+        karpenter.sh/nodepool: default
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: web
+          image: public.ecr.aws/nginx/nginx:1.30-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+          lifecycle:
+            preStop:
+              # tempo para o ALB tirar o alvo antes de o nginx parar
+              exec:
+                command: ["sleep", "20"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: web
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    # alvo que sai do target group é liberado em 30 s (padrão: 300 s)
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
