@@ -81,7 +81,11 @@ module "karpenter" {
   cluster_name  = module.eks.name
   chart_version = var.karpenter_chart_version
 
-  depends_on = [module.addons]
+  # Depois do LB controller: o webhook dele (mservice.elbv2.k8s.aws) intercepta
+  # todo Service criado no cluster. Instalados em paralelo, o chart do Karpenter
+  # cria o Service antes de o webhook ter pods prontos e o helm falha com
+  # "no endpoints available for service aws-load-balancer-webhook-service".
+  depends_on = [module.addons, module.lb_controller]
 }
 
 # ── Entrada HTTP ──────────────────────────────────────────────────────────────
@@ -111,5 +115,6 @@ module "keda" {
   cloudwatch_read = true
   node_selector   = { "node-role" = "system" }
 
-  depends_on = [module.addons]
+  # mesmo motivo do Karpenter: os Services do KEDA passam pelo webhook do LB controller
+  depends_on = [module.addons, module.lb_controller]
 }
