@@ -51,3 +51,7 @@ ENV/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Saídas do lab do Vault (root token, recovery key, senhas)
+**/lab/init.json
+**/lab/*.pass

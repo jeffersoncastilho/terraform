@@ -1,0 +1,61 @@
+# Aplicação de exemplo: a cada 15 s conecta no PostgreSQL com a credencial do
+# Secret db-creds (gerado pelo VSO) e mostra com qual usuário entrou.
+# Quando o Vault emite uma credencial nova, o VSO reescreve o Secret e faz
+# rollout restart deste Deployment: os pods novos já sobem com o usuário novo.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app
+  namespace: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pedidos
+  namespace: app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pedidos
+  template:
+    metadata:
+      labels:
+        app: pedidos
+    spec:
+      serviceAccountName: app
+      nodeSelector:
+        node-role: system
+      containers:
+        - name: pedidos
+          image: public.ecr.aws/docker/library/postgres:18-alpine
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              while true; do
+                psql -At -c "select now()::timestamp(0), current_user, count(*) from pedidos" \
+                  || echo "falha ao conectar"
+                sleep 15
+              done
+          env:
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef: { name: db, key: host }
+            - name: PGDATABASE
+              value: app
+            - name: PGSSLMODE
+              value: require # o RDS (PostgreSQL 15+) recusa conexão sem TLS
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: { name: db-creds, key: username }
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-creds, key: password }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 64Mi }

@@ -27,6 +27,10 @@ aws/
 ├── terraform-eks-addon-modules/               # Módulo: add-ons gerenciados do EKS
 ├── terraform-eks-lb-controller-modules/       # Módulo: AWS Load Balancer Controller (Helm + Pod Identity)
 ├── terraform-eks-karpenter-modules/           # Módulo: Karpenter (IAM, fila de interrupção, Helm)
+├── terraform-kms-modules/                     # Módulo: chave KMS com alias e rotação
+├── terraform-rds-postgres-modules/            # Módulo: RDS for PostgreSQL privado
+├── terraform-eks-vault-modules/               # Módulo: Vault HA (Raft) com auto-unseal no KMS via Pod Identity
+├── terraform-eks-vso-modules/                 # Módulo: Vault Secrets Operator
 ├── artigos-eks/                               # Série: Amazon EKS com Terraform
 │   ├── eks-01-cluster-terraform/
 │   ├── eks-02-managed-node-groups/
@@ -47,6 +51,10 @@ aws/
 | [`terraform-eks-addon-modules`](terraform-eks-addon-modules/) | Add-ons gerenciados com versão compatível e associação de Pod Identity |
 | [`terraform-eks-lb-controller-modules`](terraform-eks-lb-controller-modules/) | AWS Load Balancer Controller via Helm, com IAM policy oficial e Pod Identity |
 | [`terraform-eks-karpenter-modules`](terraform-eks-karpenter-modules/) | Karpenter: roles, fila SQS de interrupção, regras do EventBridge e Helm |
+| [`terraform-kms-modules`](terraform-kms-modules/) | Chave KMS simétrica com alias, rotação anual e janela de exclusão |
+| [`terraform-rds-postgres-modules`](terraform-rds-postgres-modules/) | RDS for PostgreSQL privado, liberado só para security groups autorizados |
+| [`terraform-eks-vault-modules`](terraform-eks-vault-modules/) | HashiCorp Vault em HA com Raft e auto-unseal no AWS KMS via Pod Identity |
+| [`terraform-eks-vso-modules`](terraform-eks-vso-modules/) | Vault Secrets Operator com conexão padrão ao Vault |
 
 ## Artigos — Série Amazon EKS com Terraform
 

@@ -1,0 +1,39 @@
+# Como a aplicação chega ao Vault e o que ela recebe.
+#
+# VaultAuth: o VSO usa o token da service account "app" (audience "vault")
+# para logar no auth method kubernetes do Vault, na role "app".
+# Sem vaultConnectionRef, vale a VaultConnection padrão criada pelo módulo
+# terraform-eks-vso-modules (http://vault-active.vault.svc:8200).
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: app
+  namespace: app
+spec:
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: app
+    serviceAccount: app
+    audiences: ["vault"]
+---
+# VaultDynamicSecret: pede ao database secrets engine um usuário novo
+# (database/creds/app), grava no Secret db-creds e renova o lease ao chegar
+# em 67% do TTL. Quando o lease não pode mais ser renovado (max_ttl), o VSO
+# pede outra credencial e reinicia o Deployment listado.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultDynamicSecret
+metadata:
+  name: db-creds
+  namespace: app
+spec:
+  vaultAuthRef: app
+  mount: database
+  path: creds/app
+  renewalPercent: 67
+  destination:
+    name: db-creds
+    create: true
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: pedidos
